@@ -18,7 +18,7 @@ the VisionFive V1 development board. It does not yet fully implement the
 hypervisor extension, but XVisor and KVM do not really depend on the
 unimplemented features.
 
-## Instruction emulation, a primer
+# Instruction emulation, a primer
 
 To emulate an instruction is to present the illusion that the instruction is
 implemented in a higher level execution environment, without it actually being
@@ -47,6 +47,20 @@ handling a system call.
 - Skip the emulated instruction (`mepc += instruction length`)
 - Restore registers and return to original operation.
 
+# What needs to be emulated?
+
+To emulate the hypervisor extension is mostly a hart-local job. We would need
+to:
+
+- Implement some state to keep track of current `V` bit (to tell between
+  HS/U-mode and VS/VU-mode), as well as hypervisor state.
+- Implement two-stage address translation in software. We need to implement the
+  translation algorithm and store the result in a sort of 'cache' called a
+  shadow page table so that memory accesses are still fast.
+- Implement missing instructions, namely hypervisor fence (`hfence.*`) and
+  hypervisor load/store (`{hlv,hsv}.*`)
+- (TODO) Implement interrupts and preemption.
+
 # Emulating privilege mode CSR accesses
 
 Firstly, both HS-mode and VS-mode run in S-mode according to the hardware. The
@@ -64,7 +78,7 @@ from VS-mode to HS-mode to fill in the emulated `h*` CSRs.
 
 The hypervisor extension adds support for new two-stage translation schemes,
 where after the guest page table maps guest virtual addresses to guest physical
-addresses, an additional page tabl translate guest physical addresses to
+addresses, an additional page table translate guest physical addresses to
 (actual) physical addresses.
 
 Since we're emulating the hypervisor extension, two-stage address translation is
@@ -186,11 +200,14 @@ Flushing is needed in the following occasions:
 - Switching between hypervisor and guest, i.e. switching between `V=0` and
   `V=1`. This is required because the two has different sets of page tables.
 - Guest executes `sfence.vma`
+- Hypervisor executes `hfence.{vvma.gvma}`
 
 # Emulating hart-local interrupts
 
 # Handling hypervisor SBI calls
 
-The remote hypervisor fences are required by HS-mode software, but
+The remote hypervisor fences are required by HS-mode software, but the
+instructions needed aren't implemented. However, they can be simply implemented
+as hart-local flushes of the shadow page table.
 
 # TODO: Emulating the PLIC
